@@ -1,5 +1,7 @@
 # ctx-profiler
 
+[![cuhawk/ctx-profiler MCP server](https://glama.ai/mcp/servers/cuhawk/ctx-profiler/badges/score.svg)](https://glama.ai/mcp/servers/cuhawk/ctx-profiler)
+
 **Where did 60% of your coding-agent tokens go? Profile Claude Code, Codex & Cline logs in one command.**
 
 `ctx-profiler` is a zero-dependency Python CLI and stdio MCP server for **context engineering and token economics**. It replays real multi-turn coding-agent transcripts turn by turn, attributes **every single token** across 6 mutually-exclusive, collectively-exhaustive (MECE) buckets, and simulates 5 concrete compaction policies before you change a line of harness code.
