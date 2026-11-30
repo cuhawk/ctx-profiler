@@ -1,0 +1,631 @@
+{
+  "benchmark": "E2 Context Waste Benchmark",
+  "model": "claude-sonnet-4",
+  "tool_bloat_threshold": 2000,
+  "corpus": {
+    "target": "C:\\Users\\soura\\Documents\\Jobs\\ai_lab\\ctx-profiler\\fixtures",
+    "total_sessions": 6,
+    "total_turns": 182,
+    "total_session_tokens": 8501429,
+    "total_input_tokens": 8454946,
+    "total_output_tokens": 46483,
+    "cached_input_tokens": 8052828,
+    "uncached_input_tokens": 402118,
+    "tool_bloat_threshold": 2000,
+    "category_tokens": {
+      "file_rereads": 2335017,
+      "tool_output_bloat": 1833554,
+      "reasoning_think_replay": 663750,
+      "system_and_tool_schemas": 518649,
+      "history_replay": 2956985,
+      "useful_new_work": 193474
+    },
+    "category_pct": {
+      "file_rereads": 27.46617068730445,
+      "tool_output_bloat": 21.56759763564455,
+      "reasoning_think_replay": 7.8075109490416255,
+      "system_and_tool_schemas": 6.100727301257236,
+      "history_replay": 34.78221132000279,
+      "useful_new_work": 2.2757821067493476
+    },
+    "waste_tokens": 4832321,
+    "waste_ratio_pct": 56.8413,
+    "cost": {
+      "model": "claude-sonnet-4",
+      "input_price_per_m": 3.0,
+      "cached_price_per_m": 0.3,
+      "output_price_per_m": 15.0,
+      "uncached_input_tokens": 402118,
+      "cached_input_tokens": 8052828,
+      "output_tokens": 46483,
+      "total_cost_usd": 4.3194474,
+      "uncached_list_cost_usd": 26.062082999999998,
+      "waste_cost_usd": 2.070225489763081
+    },
+    "sessions": [
+      {
+        "path": "C:\\Users\\soura\\Documents\\Jobs\\ai_lab\\ctx-profiler\\fixtures\\01_claude_code_fastapi_debug.jsonl",
+        "session_id": "01_claude_code_fastapi_debug",
+        "agent_format": "claude-code",
+        "turns": 32,
+        "total_session_tokens": 2438603,
+        "total_input_tokens": 2436858,
+        "total_output_tokens": 1745,
+        "cached_input_tokens": 2311522,
+        "uncached_input_tokens": 125336,
+        "usage_source": "api_usage",
+        "tool_bloat_threshold": 2000,
+        "category_tokens": {
+          "file_rereads": 1118883,
+          "tool_output_bloat": 339691,
+          "reasoning_think_replay": 4180,
+          "system_and_tool_schemas": 40224,
+          "history_replay": 894316,
+          "useful_new_work": 41309
+        },
+        "category_pct": {
+          "file_rereads": 45.88213005560971,
+          "tool_output_bloat": 13.929737640772196,
+          "reasoning_think_replay": 0.17140961443908664,
+          "system_and_tool_schemas": 1.6494689787554595,
+          "history_replay": 36.67329204466656,
+          "useful_new_work": 1.693961665756993
+        },
+        "waste_tokens": 1462754,
+        "waste_ratio_pct": 59.9833,
+        "cost": {
+          "model": "claude-sonnet-4",
+          "input_price_per_m": 3.0,
+          "cached_price_per_m": 0.3,
+          "output_price_per_m": 15.0,
+          "uncached_input_tokens": 125336,
+          "cached_input_tokens": 2311522,
+          "output_tokens": 1745,
+          "total_cost_usd": 1.0956396,
+          "uncached_list_cost_usd": 7.336749,
+          "waste_cost_usd": 0.6419592858953619
+        },
+        "unique_tools_defined": 8,
+        "unique_tools_called": 4,
+        "top_reread_files": [
+          {
+            "path": "app/routes/orders.py",
+            "total_reads": 7,
+            "duplicate_reads": 5,
+            "duplicate_emission_tokens": 36920,
+            "duplicate_total_tokens": 605488
+          },
+          {
+            "path": "app/db/session.py",
+            "total_reads": 5,
+            "duplicate_reads": 3,
+            "duplicate_emission_tokens": 17331,
+            "duplicate_total_tokens": 294627
+          },
+          {
+            "path": "tests/test_orders.py",
+            "total_reads": 4,
+            "duplicate_reads": 3,
+            "duplicate_emission_tokens": 14916,
+            "duplicate_total_tokens": 218768
+          }
+        ],
+        "top_bloat_events": [
+          {
+            "turn_index": 4,
+            "tool_name": "Bash",
+            "total_tokens": 6090,
+            "excess_tokens": 4090,
+            "total_impact_tokens": 118610
+          },
+          {
+            "turn_index": 9,
+            "tool_name": "Bash",
+            "total_tokens": 6365,
+            "excess_tokens": 4365,
+            "total_impact_tokens": 104760
+          },
+          {
+            "turn_index": 13,
+            "tool_name": "Bash",
+            "total_tokens": 5816,
+            "excess_tokens": 3816,
+            "total_impact_tokens": 76320
+          },
+          {
+            "turn_index": 20,
+            "tool_name": "Bash",
+            "total_tokens": 5077,
+            "excess_tokens": 3077,
+            "total_impact_tokens": 40001
+          }
+        ]
+      },
+      {
+        "path": "C:\\Users\\soura\\Documents\\Jobs\\ai_lab\\ctx-profiler\\fixtures\\02_codex_ts_refactor.jsonl",
+        "session_id": "02_codex_ts_refactor",
+        "agent_format": "codex",
+        "turns": 30,
+        "total_session_tokens": 1584583,
+        "total_input_tokens": 1582985,
+        "total_output_tokens": 1598,
+        "cached_input_tokens": 1499652,
+        "uncached_input_tokens": 83333,
+        "usage_source": "api_usage",
+        "tool_bloat_threshold": 2000,
+        "category_tokens": {
+          "file_rereads": 481915,
+          "tool_output_bloat": 385012,
+          "reasoning_think_replay": 3853,
+          "system_and_tool_schemas": 18390,
+          "history_replay": 660756,
+          "useful_new_work": 34657
+        },
+        "category_pct": {
+          "file_rereads": 30.412733192265726,
+          "tool_output_bloat": 24.297370349170727,
+          "reasoning_think_replay": 0.24315545477895445,
+          "system_and_tool_schemas": 1.1605576987762711,
+          "history_replay": 41.69904637371472,
+          "useful_new_work": 2.1871369312935958
+        },
+        "waste_tokens": 870780,
+        "waste_ratio_pct": 54.9533,
+        "cost": {
+          "model": "claude-sonnet-4",
+          "input_price_per_m": 3.0,
+          "cached_price_per_m": 0.3,
+          "output_price_per_m": 15.0,
+          "uncached_input_tokens": 83333,
+          "cached_input_tokens": 1499652,
+          "output_tokens": 1598,
+          "total_cost_usd": 0.7238646000000001,
+          "uncached_list_cost_usd": 4.772925000000001,
+          "waste_cost_usd": 0.38500315529711276
+        },
+        "unique_tools_defined": 4,
+        "unique_tools_called": 4,
+        "top_reread_files": [
+          {
+            "path": "src/query/planner.ts",
+            "total_reads": 5,
+            "duplicate_reads": 3,
+            "duplicate_emission_tokens": 13914,
+            "duplicate_total_tokens": 217986
+          },
+          {
+            "path": "src/cache/lru.ts",
+            "total_reads": 5,
+            "duplicate_reads": 3,
+            "duplicate_emission_tokens": 11409,
+            "duplicate_total_tokens": 201559
+          },
+          {
+            "path": "tests/planner.spec.ts",
+            "total_reads": 4,
+            "duplicate_reads": 2,
+            "duplicate_emission_tokens": 5940,
+            "duplicate_total_tokens": 62370
+          }
+        ],
+        "top_bloat_events": [
+          {
+            "turn_index": 4,
+            "tool_name": "shell_command",
+            "total_tokens": 6798,
+            "excess_tokens": 4798,
+            "total_impact_tokens": 129546
+          },
+          {
+            "turn_index": 10,
+            "tool_name": "shell_command",
+            "total_tokens": 5988,
+            "excess_tokens": 3988,
+            "total_impact_tokens": 83748
+          },
+          {
+            "turn_index": 8,
+            "tool_name": "search_workspace",
+            "total_tokens": 5634,
+            "excess_tokens": 3634,
+            "total_impact_tokens": 83582
+          },
+          {
+            "turn_index": 14,
+            "tool_name": "shell_command",
+            "total_tokens": 5280,
+            "excess_tokens": 3280,
+            "total_impact_tokens": 55760
+          },
+          {
+            "turn_index": 19,
+            "tool_name": "shell_command",
+            "total_tokens": 4698,
+            "excess_tokens": 2698,
+            "total_impact_tokens": 32376
+          }
+        ]
+      },
+      {
+        "path": "C:\\Users\\soura\\Documents\\Jobs\\ai_lab\\ctx-profiler\\fixtures\\03_cline_multi_file_search_edit.json",
+        "session_id": "03_cline_multi_file_search_edit",
+        "agent_format": "cline",
+        "turns": 26,
+        "total_session_tokens": 1287459,
+        "total_input_tokens": 1284709,
+        "total_output_tokens": 2750,
+        "cached_input_tokens": 1209614,
+        "uncached_input_tokens": 75095,
+        "usage_source": "estimated",
+        "tool_bloat_threshold": 2000,
+        "category_tokens": {
+          "file_rereads": 259368,
+          "tool_output_bloat": 584640,
+          "reasoning_think_replay": 30373,
+          "system_and_tool_schemas": 0,
+          "history_replay": 387580,
+          "useful_new_work": 25498
+        },
+        "category_pct": {
+          "file_rereads": 20.14572891253236,
+          "tool_output_bloat": 45.41037811689537,
+          "reasoning_think_replay": 2.359143087275012,
+          "system_and_tool_schemas": 0.0,
+          "history_replay": 30.104259630792125,
+          "useful_new_work": 1.9804902525051282
+        },
+        "waste_tokens": 874381,
+        "waste_ratio_pct": 67.9153,
+        "cost": {
+          "model": "claude-sonnet-4",
+          "input_price_per_m": 3.0,
+          "cached_price_per_m": 0.3,
+          "output_price_per_m": 15.0,
+          "uncached_input_tokens": 75095,
+          "cached_input_tokens": 1209614,
+          "output_tokens": 2750,
+          "total_cost_usd": 0.6294192,
+          "uncached_list_cost_usd": 3.895377,
+          "waste_cost_usd": 0.40031164510033007
+        },
+        "unique_tools_defined": 0,
+        "unique_tools_called": 2,
+        "top_reread_files": [
+          {
+            "path": "packages/ui/src/hooks/useVirtualRows.ts",
+            "total_reads": 5,
+            "duplicate_reads": 3,
+            "duplicate_emission_tokens": 8613,
+            "duplicate_total_tokens": 120582
+          },
+          {
+            "path": "packages/ui/src/grid/DataGrid.tsx",
+            "total_reads": 5,
+            "duplicate_reads": 3,
+            "duplicate_emission_tokens": 9771,
+            "duplicate_total_tokens": 107481
+          },
+          {
+            "path": "packages/ui/src/cells/GridCell.tsx",
+            "total_reads": 2,
+            "duplicate_reads": 1,
+            "duplicate_emission_tokens": 2087,
+            "duplicate_total_tokens": 31305
+          }
+        ],
+        "top_bloat_events": [
+          {
+            "turn_index": 2,
+            "tool_name": "search_files",
+            "total_tokens": 10865,
+            "excess_tokens": 8865,
+            "total_impact_tokens": 221625
+          },
+          {
+            "turn_index": 6,
+            "tool_name": "search_files",
+            "total_tokens": 10138,
+            "excess_tokens": 8138,
+            "total_impact_tokens": 170898
+          },
+          {
+            "turn_index": 10,
+            "tool_name": "execute_command",
+            "total_tokens": 9539,
+            "excess_tokens": 7539,
+            "total_impact_tokens": 128163
+          },
+          {
+            "turn_index": 18,
+            "tool_name": "search_files",
+            "total_tokens": 9106,
+            "excess_tokens": 7106,
+            "total_impact_tokens": 63954
+          }
+        ]
+      },
+      {
+        "path": "C:\\Users\\soura\\Documents\\Jobs\\ai_lab\\ctx-profiler\\fixtures\\04_claude_code_mcp_heavy_workspace.jsonl",
+        "session_id": "04_claude_code_mcp_heavy_workspace",
+        "agent_format": "claude-code",
+        "turns": 30,
+        "total_session_tokens": 1078884,
+        "total_input_tokens": 1077405,
+        "total_output_tokens": 1479,
+        "cached_input_tokens": 1029281,
+        "uncached_input_tokens": 48124,
+        "usage_source": "api_usage",
+        "tool_bloat_threshold": 2000,
+        "category_tokens": {
+          "file_rereads": 132963,
+          "tool_output_bloat": 133476,
+          "reasoning_think_replay": 0,
+          "system_and_tool_schemas": 364590,
+          "history_replay": 420953,
+          "useful_new_work": 26902
+        },
+        "category_pct": {
+          "file_rereads": 12.32412381683295,
+          "tool_output_bloat": 12.371672950938192,
+          "reasoning_think_replay": 0.0,
+          "system_and_tool_schemas": 33.793253028129065,
+          "history_replay": 39.01744765887714,
+          "useful_new_work": 2.493502545222656
+        },
+        "waste_tokens": 266439,
+        "waste_ratio_pct": 24.6958,
+        "cost": {
+          "model": "claude-sonnet-4",
+          "input_price_per_m": 3.0,
+          "cached_price_per_m": 0.3,
+          "output_price_per_m": 15.0,
+          "uncached_input_tokens": 48124,
+          "cached_input_tokens": 1029281,
+          "output_tokens": 1479,
+          "total_cost_usd": 0.47534129999999997,
+          "uncached_list_cost_usd": 3.2544,
+          "waste_cost_usd": 0.11206418330683447
+        },
+        "unique_tools_defined": 44,
+        "unique_tools_called": 4,
+        "top_reread_files": [
+          {
+            "path": "etl/connectors/warehouse_sync.py",
+            "total_reads": 5,
+            "duplicate_reads": 1,
+            "duplicate_emission_tokens": 5781,
+            "duplicate_total_tokens": 132963
+          }
+        ],
+        "top_bloat_events": [
+          {
+            "turn_index": 3,
+            "tool_name": "mcp__postgres__describe_table",
+            "total_tokens": 6767,
+            "excess_tokens": 4767,
+            "total_impact_tokens": 133476
+          }
+        ]
+      },
+      {
+        "path": "C:\\Users\\soura\\Documents\\Jobs\\ai_lab\\ctx-profiler\\fixtures\\05_openclaw_qwen_think_loop.jsonl",
+        "session_id": "05_openclaw_qwen_think_loop",
+        "agent_format": "openclaw",
+        "turns": 36,
+        "total_session_tokens": 1193084,
+        "total_input_tokens": 1156444,
+        "total_output_tokens": 36640,
+        "cached_input_tokens": 1134819,
+        "uncached_input_tokens": 21625,
+        "usage_source": "api_usage",
+        "tool_bloat_threshold": 2000,
+        "category_tokens": {
+          "file_rereads": 139269,
+          "tool_output_bloat": 0,
+          "reasoning_think_replay": 609549,
+          "system_and_tool_schemas": 24913,
+          "history_replay": 366745,
+          "useful_new_work": 52608
+        },
+        "category_pct": {
+          "file_rereads": 11.673025537179276,
+          "tool_output_bloat": 0.0,
+          "reasoning_think_replay": 51.09019985181261,
+          "system_and_tool_schemas": 2.088117852556903,
+          "history_replay": 30.739243842009447,
+          "useful_new_work": 4.4094129164417595
+        },
+        "waste_tokens": 748818,
+        "waste_ratio_pct": 62.7632,
+        "cost": {
+          "model": "claude-sonnet-4",
+          "input_price_per_m": 3.0,
+          "cached_price_per_m": 0.3,
+          "output_price_per_m": 15.0,
+          "uncached_input_tokens": 21625,
+          "cached_input_tokens": 1134819,
+          "output_tokens": 36640,
+          "total_cost_usd": 0.9549207,
+          "uncached_list_cost_usd": 4.018932,
+          "waste_cost_usd": 0.2624523417758231
+        },
+        "unique_tools_defined": 6,
+        "unique_tools_called": 3,
+        "top_reread_files": [
+          {
+            "path": "pipeline/loader.py",
+            "total_reads": 4,
+            "duplicate_reads": 1,
+            "duplicate_emission_tokens": 4971,
+            "duplicate_total_tokens": 139188
+          }
+        ],
+        "top_bloat_events": []
+      },
+      {
+        "path": "C:\\Users\\soura\\Documents\\Jobs\\ai_lab\\ctx-profiler\\fixtures\\06_openai_trace_monorepo_migration.jsonl",
+        "session_id": "06_openai_trace_monorepo_migration",
+        "agent_format": "openai",
+        "turns": 28,
+        "total_session_tokens": 918816,
+        "total_input_tokens": 916545,
+        "total_output_tokens": 2271,
+        "cached_input_tokens": 867940,
+        "uncached_input_tokens": 48605,
+        "usage_source": "api_usage",
+        "tool_bloat_threshold": 2000,
+        "category_tokens": {
+          "file_rereads": 202619,
+          "tool_output_bloat": 390735,
+          "reasoning_think_replay": 15795,
+          "system_and_tool_schemas": 70532,
+          "history_replay": 226635,
+          "useful_new_work": 12500
+        },
+        "category_pct": {
+          "file_rereads": 22.052184550552013,
+          "tool_output_bloat": 42.52592466826873,
+          "reasoning_think_replay": 1.719060181799185,
+          "system_and_tool_schemas": 7.676400933375127,
+          "history_replay": 24.66598317835127,
+          "useful_new_work": 1.360446487653676
+        },
+        "waste_tokens": 609149,
+        "waste_ratio_pct": 66.2972,
+        "cost": {
+          "model": "claude-sonnet-4",
+          "input_price_per_m": 3.0,
+          "cached_price_per_m": 0.3,
+          "output_price_per_m": 15.0,
+          "uncached_input_tokens": 48605,
+          "cached_input_tokens": 867940,
+          "output_tokens": 2271,
+          "total_cost_usd": 0.44026200000000004,
+          "uncached_list_cost_usd": 2.7837,
+          "waste_cost_usd": 0.26996437311097654
+        },
+        "unique_tools_defined": 18,
+        "unique_tools_called": 3,
+        "top_reread_files": [
+          {
+            "path": "pyproject.toml",
+            "total_reads": 5,
+            "duplicate_reads": 4,
+            "duplicate_emission_tokens": 15292,
+            "duplicate_total_tokens": 202619
+          }
+        ],
+        "top_bloat_events": [
+          {
+            "turn_index": 4,
+            "tool_name": "run_shell",
+            "total_tokens": 8855,
+            "excess_tokens": 6855,
+            "total_impact_tokens": 171375
+          },
+          {
+            "turn_index": 10,
+            "tool_name": "run_shell",
+            "total_tokens": 8855,
+            "excess_tokens": 6855,
+            "total_impact_tokens": 130245
+          },
+          {
+            "turn_index": 16,
+            "tool_name": "run_shell",
+            "total_tokens": 8855,
+            "excess_tokens": 6855,
+            "total_impact_tokens": 89115
+          }
+        ]
+      }
+    ]
+  },
+  "simulation": {
+    "target": "C:\\Users\\soura\\Documents\\Jobs\\ai_lab\\ctx-profiler\\fixtures",
+    "session_count": 6,
+    "model": "claude-sonnet-4",
+    "pricing": {
+      "name": "claude-sonnet-4",
+      "input_price_per_m": 3.0,
+      "cached_price_per_m": 0.3,
+      "output_price_per_m": 15.0,
+      "notes": "Anthropic Claude Sonnet 4 standard API list pricing (USD / 1M tokens)."
+    },
+    "baseline_tokens": 8501429,
+    "baseline_cost_usd": 4.319447,
+    "baseline_waste_ratio_pct": 56.8413,
+    "policies": [
+      {
+        "policy": "dedup-rereads",
+        "description": "Replace duplicate unchanged file reads with a compact context pointer",
+        "before_tokens": 8501429,
+        "after_tokens": 6180914,
+        "tokens_saved": 2320515,
+        "reduction_pct": 27.2956,
+        "before_waste_ratio_pct": 56.8413,
+        "after_waste_ratio_pct": 40.4035,
+        "before_cost_usd": 4.319447,
+        "after_cost_usd": 3.372719,
+        "savings_per_session_usd": 0.157788,
+        "savings_per_100_sessions_usd": 15.7788
+      },
+      {
+        "policy": "cap-tool-output-2k",
+        "description": "Cap oversized shell/grep/ls/test tool outputs at 2,000 tokens (head+tail)",
+        "before_tokens": 8501429,
+        "after_tokens": 6635189,
+        "tokens_saved": 1866240,
+        "reduction_pct": 21.9521,
+        "before_waste_ratio_pct": 56.8413,
+        "after_waste_ratio_pct": 45.1949,
+        "before_cost_usd": 4.319447,
+        "after_cost_usd": 3.51033,
+        "savings_per_session_usd": 0.134853,
+        "savings_per_100_sessions_usd": 13.4853
+      },
+      {
+        "policy": "strip-think-replay",
+        "description": "Strip prior-turn <think>/reasoning blocks from subsequent prompt history",
+        "before_tokens": 8501429,
+        "after_tokens": 7837682,
+        "tokens_saved": 663747,
+        "reduction_pct": 7.8075,
+        "before_waste_ratio_pct": 56.8413,
+        "after_waste_ratio_pct": 53.1863,
+        "before_cost_usd": 4.319447,
+        "after_cost_usd": 4.095178,
+        "savings_per_session_usd": 0.037378,
+        "savings_per_100_sessions_usd": 3.7378
+      },
+      {
+        "policy": "lazy-mcp-schemas",
+        "description": "Defer unused MCP/tool JSON schemas via on-demand lazy tool loading",
+        "before_tokens": 8501429,
+        "after_tokens": 8110575,
+        "tokens_saved": 390854,
+        "reduction_pct": 4.5975,
+        "before_waste_ratio_pct": 56.8413,
+        "after_waste_ratio_pct": 59.5805,
+        "before_cost_usd": 4.319447,
+        "after_cost_usd": 4.116833,
+        "savings_per_session_usd": 0.033769,
+        "savings_per_100_sessions_usd": 3.3769
+      },
+      {
+        "policy": "combined-all",
+        "description": "Apply all four compaction policies simultaneously",
+        "before_tokens": 8501429,
+        "after_tokens": 3260075,
+        "tokens_saved": 5241354,
+        "reduction_pct": 61.6526,
+        "before_waste_ratio_pct": 56.8413,
+        "after_waste_ratio_pct": 0.0,
+        "before_cost_usd": 4.319447,
+        "after_cost_usd": 2.136709,
+        "savings_per_session_usd": 0.36379,
+        "savings_per_100_sessions_usd": 36.379
+      }
+    ]
+  }
+}

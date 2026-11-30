@@ -1,0 +1,35 @@
+# ctx-profiler
+
+> Zero-dependency Python CLI and stdio MCP server for coding-agent context engineering and token economics.
+
+## What It Does
+`ctx-profiler` parses real session transcripts from Claude Code (`.jsonl`), OpenAI Codex rollouts (`.jsonl`), Cline / Roo (`api_conversation_history.json`), OpenClaw (`.jsonl`), and generic OpenAI-compatible tool traces (`.jsonl`), then attributes **every single token** across 6 mutually-exclusive, collectively-exhaustive (MECE) categories:
+
+1. `file_rereads` — unchanged file paths read repeatedly into context (emission + quadratic replay across later turns)
+2. `tool_output_bloat` — non-file-read shell/grep/ls/test/search/MCP dumps exceeding `--tool-bloat-threshold` (default `2000` tokens), plus replay
+3. `reasoning_think_replay` — `<think>...</think>` or reasoning blocks re-injected into subsequent prompt turns
+4. `system_and_tool_schemas` — repeated system prompt and MCP/tool JSON schema overhead sent on every turn
+5. `history_replay` — prior useful conversational turns re-sent in subsequent prompts
+6. `useful_new_work` — fresh user prompts, first-time file reads, within-threshold tool results, and newly generated assistant completions
+
+## Hard Invariant
+`sum(category_tokens.values()) == total_session_tokens` holds to the exact integer token on every parsed turn, every session, and every corpus aggregate (using Largest-Remainder / Hamilton integer apportionment when reconciling against API `usage` counts).
+
+## Architecture Map
+- `src/ctx_profiler/models.py` — Typed dataclasses, MECE category constants, and `verify_invariant()`
+- `src/ctx_profiler/tokenizer.py` — Pure-stdlib deterministic BPE-aligned token estimator and head+tail truncator
+- `src/ctx_profiler/pricing.py` — Model pricing catalog (`claude-sonnet-4`, `gpt-5`, `qwen3.8-27b`) and cache-aware cost math
+- `src/ctx_profiler/parsers.py` — Auto-detecting parsers for `claude-code`, `codex`, `cline`, `openclaw`, and `openai`
+- `src/ctx_profiler/attribution.py` — Turn-by-turn rolling context window engine and exact integer reconciler
+- `src/ctx_profiler/simulator.py` — Deterministic 5-policy compaction simulator (`dedup-rereads`, `cap-tool-output-2k`, `strip-think-replay`, `lazy-mcp-schemas`, `combined-all`)
+- `src/ctx_profiler/renderers.py` — `table`, `json`, `markdown`, standalone `svg`, and `csv` formatters
+- `src/ctx_profiler/mcp_server.py` — Stdio JSON-RPC 2.0 MCP server (`analyze_session_log`, `simulate_compaction`)
+- `src/ctx_profiler/bench.py` — Reproducible E2 Context Waste Benchmark runner
+- `src/ctx_profiler/visuals.py` — Optional `matplotlib` PNG chart and `Pillow` terminal GIF generator
+- `src/ctx_profiler/cli.py` — CLI entrypoints (`analyze`, `simulate`, `mcp`, `bench`)
+
+## CLI Commands
+- `ctx-profiler analyze <path_or_dir> [--format table|json|markdown|svg] [--agent auto|claude-code|codex|cline|openclaw|openai] [--model claude-sonnet-4|gpt-5|qwen3.8-27b] [--out <file>]`
+- `ctx-profiler simulate <path_or_dir> [--format table|json|markdown|csv] [--csv <file>] [--model ...]`
+- `ctx-profiler mcp`
+- `ctx-profiler bench [--fixtures fixtures/] [--out-dir .] [--no-assets]`
