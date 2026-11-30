@@ -6,6 +6,7 @@ import json
 import sys
 from typing import Any, BinaryIO, TextIO
 
+from ctx_profiler import __version__ as SERVER_VERSION
 from ctx_profiler.attribution import analyze_path
 from ctx_profiler.models import DEFAULT_TOOL_BLOAT_THRESHOLD
 from ctx_profiler.pricing import DEFAULT_MODEL
@@ -14,7 +15,6 @@ from ctx_profiler.simulator import simulate_path
 
 PROTOCOL_VERSION = "2024-11-05"
 SERVER_NAME = "ctx-profiler"
-SERVER_VERSION = "0.1.0"
 
 TOOL_DEFINITIONS: list[dict[str, Any]] = [
     {

@@ -164,3 +164,22 @@ def test_python_m_ctx_profiler_subprocess() -> None:
     data = json.loads(proc.stdout)
     assert data["total_sessions"] == 1
     assert sum(data["category_tokens"].values()) == data["total_session_tokens"]
+
+
+def test_mcp_registry_manifest_and_pypi_marker() -> None:
+    from ctx_profiler import __version__
+    from ctx_profiler.mcp_server import SERVER_VERSION
+
+    assert SERVER_VERSION == __version__
+    manifest = json.loads((REPO_ROOT / "server.json").read_text(encoding="utf-8"))
+    assert manifest["name"] == "io.github.cuhawk/ctx-profiler"
+    assert manifest["version"] == __version__
+    assert len(manifest["description"]) <= 100
+    assert manifest["packages"][0]["registryType"] == "pypi"
+    assert manifest["packages"][0]["identifier"] == "ctx-profiler"
+    assert manifest["packages"][0]["version"] == __version__
+    assert manifest["packages"][0]["transport"]["type"] == "stdio"
+    assert manifest["packages"][0]["packageArguments"] == [{"type": "positional", "value": "mcp"}]
+
+    readme = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
+    assert f"mcp-name: {manifest['name']}" in readme

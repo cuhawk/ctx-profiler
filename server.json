@@ -1,0 +1,30 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.cuhawk/ctx-profiler",
+  "title": "ctx-profiler",
+  "description": "MECE token waste profiler and compaction simulator for Claude Code, Codex, Cline & OpenClaw logs.",
+  "websiteUrl": "https://github.com/cuhawk/ctx-profiler",
+  "repository": {
+    "url": "https://github.com/cuhawk/ctx-profiler",
+    "source": "github"
+  },
+  "version": "0.1.1",
+  "packages": [
+    {
+      "registryType": "pypi",
+      "registryBaseUrl": "https://pypi.org",
+      "identifier": "ctx-profiler",
+      "version": "0.1.1",
+      "runtimeHint": "uvx",
+      "transport": {
+        "type": "stdio"
+      },
+      "packageArguments": [
+        {
+          "type": "positional",
+          "value": "mcp"
+        }
+      ]
+    }
+  ]
+}

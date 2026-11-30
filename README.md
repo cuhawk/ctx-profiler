@@ -126,7 +126,20 @@ ctx-profiler bench
 ## Native MCP Server & Agent Skill
 
 ### 1. Run as a Stdio MCP Server (`ctx-profiler mcp`)
-Exposes two tools over JSON-RPC 2.0 stdio (`analyze_session_log` and `simulate_compaction`). Add to Claude Code, Codex, or OpenClaw MCP config:
+Exposes two tools over JSON-RPC 2.0 stdio (`analyze_session_log` and `simulate_compaction`). Published on the [Official MCP Registry](https://registry.modelcontextprotocol.io) as `io.github.cuhawk/ctx-profiler`. Add to Claude Code, Codex, or OpenClaw MCP config:
+
+```json
+{
+  "mcpServers": {
+    "ctx-profiler": {
+      "command": "uvx",
+      "args": ["ctx-profiler", "mcp"]
+    }
+  }
+}
+```
+
+Or if installed locally (`pip install ctx-profiler`):
 
 ```json
 {
@@ -167,3 +180,5 @@ make demo    # Print terminal analyze + simulate tables
 ## License
 
 MIT — see [LICENSE](LICENSE).
+
+<!-- mcp-name: io.github.cuhawk/ctx-profiler -->

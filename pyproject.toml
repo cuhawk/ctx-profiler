@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "ctx-profiler"
-version = "0.1.0"
+version = "0.1.1"
 description = "Token economics and context-window profiler for coding agents (Claude Code, Codex, Cline, OpenClaw, OpenAI traces)."
 readme = "README.md"
 license = { text = "MIT" }
@@ -50,6 +50,11 @@ dev = [
     "Pillow>=10.0.0",
     "matplotlib>=3.8.0",
 ]
+
+[project.urls]
+Homepage = "https://github.com/cuhawk/ctx-profiler"
+Repository = "https://github.com/cuhawk/ctx-profiler"
+Issues = "https://github.com/cuhawk/ctx-profiler/issues"
 
 [project.scripts]
 ctx-profiler = "ctx_profiler.cli:main"
