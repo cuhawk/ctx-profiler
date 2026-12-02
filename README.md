@@ -1,7 +1,7 @@
 # ctx-profiler
 
 [![cuhawk/ctx-profiler MCP server](https://glama.ai/mcp/servers/cuhawk/ctx-profiler/badges/score.svg)](https://glama.ai/mcp/servers/cuhawk/ctx-profiler)
-
+[![Ctx Profiler MCP server](https://mcprush.com/badge/ctx-profiler-mcp/card.svg)](https://mcprush.com/to/ctx-profiler-mcp?ref=badge)
 [![Listed on mcpservers.org](https://mcpservers.org/badge.svg)](https://mcpservers.org/servers/cuhawk/ctx-profiler)
 
 **Where did 60% of your coding-agent tokens go? Profile Claude Code, Codex & Cline logs in one command.**
