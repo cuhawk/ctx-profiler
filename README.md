@@ -4,7 +4,7 @@
 [![Ctx Profiler MCP server](https://mcprush.com/badge/ctx-profiler-mcp/card.svg)](https://mcprush.com/to/ctx-profiler-mcp?ref=badge)
 [![Listed on mcpservers.org](https://mcpservers.org/badge.svg)](https://mcpservers.org/servers/cuhawk/ctx-profiler)
 
-**Where did 60% of your coding-agent tokens go? Profile Claude Code, Codex & Cline logs in one command.**
+**Where did 60% of your coding-agent tokens go? Profile Claude Code, Codex, Cline, Gemini CLI and other logs in one command.**
 
 `ctx-profiler` is a zero-dependency Python CLI and stdio MCP server for **context engineering and token economics**. It replays real multi-turn coding-agent transcripts turn by turn, attributes **every single token** across 6 mutually-exclusive, collectively-exhaustive (MECE) buckets, and simulates 5 concrete compaction policies before you change a line of harness code.
 
@@ -69,7 +69,7 @@ sum(category_tokens.values()) == total_session_tokens
 Waste Ratio % = (file_rereads + tool_output_bloat + reasoning_think_replay) / total_session_tokens * 100
 ```
 
-When API `usage` metadata is present in a log (Claude Code, Codex, OpenClaw, OpenAI traces), per-turn totals are reconciled to the exact reported integer count via **Largest-Remainder (Hamilton) apportionment** so there is zero rounding drift.
+When API `usage` metadata is present in a log (Claude Code, Codex, OpenClaw, OpenAI traces, Gemini CLI), per-turn totals are reconciled to the exact reported integer count via **Largest-Remainder (Hamilton) apportionment** so there is zero rounding drift.
 
 ---
 
@@ -114,6 +114,9 @@ ctx-profiler analyze path/to/logs/ --format markdown --out report.md
 ctx-profiler analyze path/to/logs/ --format svg --out breakdown.svg
 ctx-profiler analyze path/to/logs/ --format json --model gpt-5
 
+# Gemini CLI session JSON/JSONL and Gemini/Antigravity parts streams
+ctx-profiler analyze path/to/session.jsonl --agent gemini-cli --format json
+
 # Override pricing (USD / 1M tokens) — e.g. self-hosted local GPU
 ctx-profiler analyze fixtures/05_openclaw_qwen_think_loop.jsonl \
   --model qwen3.8-27b --input-price 0 --cached-price 0 --output-price 0
@@ -124,6 +127,10 @@ ctx-profiler simulate fixtures/ --model claude-sonnet-4 --csv compaction.csv
 # Reproduce the full E2 benchmark + PNG + GIF
 ctx-profiler bench
 ```
+
+---
+
+Gemini CLI sessions are also auto-detected. The parser reads `text`, `thought`, `functionCall`, and `functionResponse` parts, tracks file reads and writes, and uses `usageMetadata` or saved message `tokens` when present. Cached prompt tokens stay within the reported prompt total; thinking and tool-result prompt tokens are counted separately. Put extra test samples under `tests/fixtures/` so the six shipped benchmark sessions remain stable.
 
 ---
 

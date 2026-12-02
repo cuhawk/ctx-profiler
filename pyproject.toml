@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "ctx-profiler"
 version = "0.1.1"
-description = "Token economics and context-window profiler for coding agents (Claude Code, Codex, Cline, OpenClaw, OpenAI traces)."
+description = "Token economics and context-window profiler for coding agents (Claude Code, Codex, Cline, Gemini CLI, OpenClaw, OpenAI traces)."
 readme = "README.md"
 license = { text = "MIT" }
 requires-python = ">=3.10"
@@ -20,6 +20,7 @@ keywords = [
     "claude-code",
     "codex",
     "cline",
+    "gemini-cli",
     "openclaw",
     "mcp",
     "profiler",
