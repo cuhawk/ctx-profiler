@@ -1,0 +1,60 @@
+{
+  "sessionId": "gemini-example",
+  "projectHash": "example-project",
+  "startTime": "2026-12-01T10:00:00Z",
+  "lastUpdated": "2026-12-01T10:01:00Z",
+  "messages": [
+    {
+      "id": "u1",
+      "type": "user",
+      "timestamp": "2026-12-01T10:00:00Z",
+      "content": [{"text": "Inspect src/main.py and update it."}]
+    },
+    {
+      "id": "m1",
+      "type": "gemini",
+      "timestamp": "2026-12-01T10:00:01Z",
+      "model": "gemini-2.5-pro",
+      "content": [
+        {"text": "I should read the file first.", "thought": true},
+        {"functionCall": {"id": "r1", "name": "read_file", "args": {"file_path": "./src/main.py"}}}
+      ],
+      "toolCalls": [
+        {"id": "r1", "name": "read_file", "args": {"file_path": "./src/main.py"}, "result": [{"text": "def main():\n    return 1\n"}]}
+      ],
+      "tokens": {"input": 100, "output": 20, "cached": 30, "thoughts": 5, "total": 125}
+    },
+    {
+      "id": "m2",
+      "type": "gemini",
+      "timestamp": "2026-12-01T10:00:20Z",
+      "content": [
+        {"text": "Checking the same file once more."},
+        {"functionCall": {"id": "r2", "name": "read_file", "args": {"file_path": "src/main.py"}}}
+      ],
+      "toolCalls": [
+        {"id": "r2", "name": "read_file", "args": {"file_path": "src/main.py"}, "result": [{"text": "def main():\n    return 1\n"}]}
+      ],
+      "tokens": {"input": 150, "output": 15, "cached": 60, "thoughts": 0, "total": 165}
+    },
+    {
+      "id": "m3",
+      "type": "gemini",
+      "timestamp": "2026-12-01T10:00:30Z",
+      "content": [
+        {"functionCall": {"id": "w1", "name": "write_file", "args": {"file_path": "src/main.py", "content": "def main():\n    return 2\n"}}}
+      ],
+      "toolCalls": [
+        {"id": "w1", "name": "write_file", "args": {"file_path": "src/main.py", "content": "def main():\n    return 2\n"}, "result": [{"text": "File updated."}]}
+      ],
+      "tokens": {"input": 200, "output": 12, "cached": 100, "thoughts": 2, "total": 214}
+    },
+    {
+      "id": "m4",
+      "type": "gemini",
+      "timestamp": "2026-12-01T10:01:00Z",
+      "content": [{"text": "Done."}],
+      "tokens": {"input": 240, "output": 8, "cached": 150, "thoughts": 0, "total": 248}
+    }
+  ]
+}

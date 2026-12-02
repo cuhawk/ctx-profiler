@@ -1,4 +1,4 @@
-"""Multi-agent session log parsers (Claude Code, Codex, Cline/Roo, OpenClaw, OpenAI traces)."""
+"""Multi-agent session log parsers for coding-agent transcripts."""
 
 from __future__ import annotations
 
@@ -23,6 +23,7 @@ SUPPORTED_AGENTS: tuple[str, ...] = (
     "cline",
     "openclaw",
     "openai",
+    "gemini-cli",
 )
 
 _READ_TOOL_NAMES = {
@@ -36,6 +37,7 @@ _READ_TOOL_NAMES = {
     "cat_file",
     "read_file_content",
     "read_text_file",
+    "read_many_files",
 }
 
 _WRITE_TOOL_NAMES = {
@@ -54,6 +56,8 @@ _WRITE_TOOL_NAMES = {
     "str_replace_editor",
     "save_file",
     "update_file",
+    "replace",
+    "replace_file",
 }
 
 _SHELL_TOOL_NAMES = {
@@ -129,7 +133,7 @@ def _extract_file_path_from_input(tool_name: str, tool_input: dict[str, Any] | N
     inp = tool_input or {}
 
     if base in _READ_TOOL_NAMES:
-        for key in ("file_path", "path", "filepath", "filename", "target_file", "uri"):
+        for key in ("file_path", "path", "absolute_path", "filepath", "filename", "target_file", "uri"):
             val = inp.get(key)
             if isinstance(val, str) and val.strip():
                 return normalize_file_path(val), True, False
@@ -226,9 +230,44 @@ def _parse_tool_schemas(raw_tools: Any) -> list[ToolSchema]:
 
 
 def _parse_usage(raw: Any) -> UsageInfo | None:
-    """Normalize Anthropic / OpenAI / Codex usage dicts."""
+    """Normalize Anthropic, OpenAI, Codex, and Gemini usage dicts."""
     if not isinstance(raw, dict):
         return None
+    # Gemini promptTokenCount includes cachedContentTokenCount. Thinking tokens
+    # are generated output in addition to candidatesTokenCount.
+    if "promptTokenCount" in raw or "candidatesTokenCount" in raw:
+        prompt = raw.get("promptTokenCount")
+        candidates = raw.get("candidatesTokenCount")
+        cached = max(0, int(raw.get("cachedContentTokenCount") or 0))
+        thoughts = max(0, int(raw.get("thoughtsTokenCount") or 0))
+        tool_input = max(0, int(raw.get("toolUsePromptTokenCount") or 0))
+        prompt_count = max(0, int(prompt)) if prompt is not None else None
+        if prompt_count is not None:
+            cached = min(cached, prompt_count)
+        input_total = prompt_count + tool_input if prompt_count is not None else None
+        output = max(0, int(candidates)) + thoughts if candidates is not None else None
+        total = raw.get("totalTokenCount")
+        if total is not None and input_total is not None and int(total) >= input_total + (output or 0):
+            output = int(total) - input_total
+        return UsageInfo(
+            input_tokens=input_total - cached if input_total is not None else None,
+            cache_read_tokens=cached,
+            output_tokens=output,
+        )
+
+    # Gemini CLI's persisted message summary uses shorter field names.
+    if "input" in raw and "output" in raw and "cached" in raw:
+        prompt_count = max(0, int(raw["input"]))
+        cached = min(prompt_count, max(0, int(raw.get("cached") or 0)))
+        input_total = prompt_count + max(0, int(raw.get("tool") or 0))
+        output = max(0, int(raw["output"])) + max(0, int(raw.get("thoughts") or 0))
+        if raw.get("total") is not None and int(raw["total"]) >= input_total + output:
+            output = int(raw["total"]) - input_total
+        return UsageInfo(
+            input_tokens=input_total - cached,
+            cache_read_tokens=cached,
+            output_tokens=output,
+        )
     # Anthropic / Claude Code style
     if "input_tokens" in raw or "output_tokens" in raw:
         in_tok = raw.get("input_tokens")
@@ -284,6 +323,38 @@ def _read_jsonl(path: Path) -> list[dict[str, Any]]:
     return records
 
 
+def _looks_like_gemini_record(rec: dict[str, Any]) -> bool:
+    """Recognize Gemini session/API records without stealing OpenAI traces."""
+    hint = str(rec.get("agent") or rec.get("agent_format") or rec.get("harness") or "").lower()
+    if "gemini" in hint or "antigravity" in hint:
+        return True
+    if "projectHash" in rec and ("sessionId" in rec or "messages" in rec):
+        return True
+    if isinstance(rec.get("usageMetadata"), dict):
+        return True
+    if isinstance(rec.get("tokens"), dict) and "cached" in rec["tokens"]:
+        return True
+    if rec.get("type") == "gemini" or rec.get("role") == "model":
+        return True
+    if "candidates" in rec and isinstance(rec.get("candidates"), list):
+        return True
+    if isinstance(rec.get("parts"), list):
+        return True
+    content = rec.get("content")
+    if isinstance(content, dict) and isinstance(content.get("parts"), list):
+        return True
+    message = rec.get("message")
+    if isinstance(message, dict) and _looks_like_gemini_record(message):
+        return True
+    response = rec.get("response")
+    if isinstance(response, dict) and _looks_like_gemini_record(response):
+        return True
+    messages = rec.get("messages")
+    if isinstance(messages, list):
+        return any(isinstance(msg, dict) and _looks_like_gemini_record(msg) for msg in messages[:4])
+    return False
+
+
 def detect_agent_format(path: Path) -> str:
     """Auto-detect which coding agent produced a session log file."""
     suffix = path.suffix.lower()
@@ -291,9 +362,13 @@ def detect_agent_format(path: Path) -> str:
         with path.open("r", encoding="utf-8") as fh:
             data = json.load(fh)
         if isinstance(data, list):
+            if any(isinstance(item, dict) and _looks_like_gemini_record(item) for item in data[:12]):
+                return "gemini-cli"
             return "cline"
         if isinstance(data, dict):
             fmt = str(data.get("agent") or data.get("agent_format") or "").lower()
+            if _looks_like_gemini_record(data):
+                return "gemini-cli"
             if fmt in ("cline", "roo", "roo-code"):
                 return "cline"
             if fmt == "openclaw":
@@ -314,6 +389,8 @@ def detect_agent_format(path: Path) -> str:
         return "openai"
 
     for rec in records[:12]:
+        if _looks_like_gemini_record(rec):
+            return "gemini-cli"
         agent_hint = str(rec.get("agent") or rec.get("harness") or "").lower()
         if "openclaw" in agent_hint:
             return "openclaw"
@@ -1165,6 +1242,279 @@ def _parse_openai_assistant_message(
     return blocks
 
 
+def _gemini_parts(message: dict[str, Any]) -> list[Any]:
+    """Return Parts from a saved CLI message or a Gemini API Content."""
+    content = message.get("content")
+    if isinstance(content, dict):
+        content = content.get("parts", content)
+    if content is None:
+        content = message.get("parts")
+    if isinstance(content, list):
+        return content
+    return [content] if content is not None else []
+
+
+def _gemini_result_text(value: Any) -> str:
+    if isinstance(value, dict):
+        value = value.get("output", value.get("llmContent", value.get("content", value.get("result", value))))
+    return _flatten_content_text(value)
+
+
+def _gemini_tool_block(
+    kind: str, name: str, args: dict[str, Any], call_id: str | None, text: str
+) -> ContentBlock:
+    file_path, is_read, is_write = _extract_file_path_from_input(name, args)
+    return ContentBlock(
+        kind=kind,
+        text=text,
+        tokens=count_tokens(text),
+        tool_name=name,
+        tool_call_id=call_id,
+        tool_input=args,
+        file_path=file_path,
+        is_file_read=is_read,
+        is_file_write=is_write,
+    )
+
+
+def _parse_gemini_cli(path: Path, records: list[dict[str, Any]]) -> ParsedSession:
+    """Parse saved Gemini CLI sessions and Gemini/Antigravity content streams."""
+    session_id = path.stem
+    model_hint: str | None = None
+    system_prompt_tokens = 0
+    tool_schemas: list[ToolSchema] = []
+    messages: list[dict[str, Any]] = []
+    by_id: dict[str, dict[str, Any]] = {}
+
+    def add_message(message: dict[str, Any]) -> None:
+        messages.append(message)
+        if message.get("id") is not None:
+            by_id[str(message["id"])] = message
+
+    for rec in records:
+        if rec.get("sessionId"):
+            session_id = str(rec["sessionId"])
+        elif rec.get("session_id"):
+            session_id = str(rec["session_id"])
+        if rec.get("model") and model_hint is None:
+            model_hint = str(rec["model"])
+        if rec.get("system_prompt") or rec.get("systemPrompt"):
+            prompt = rec.get("system_prompt") or rec.get("systemPrompt")
+            system_prompt_tokens = max(system_prompt_tokens, count_tokens(_flatten_content_text(prompt)))
+        if isinstance(rec.get("tools"), list):
+            tool_schemas = _parse_tool_schemas(rec["tools"])
+
+        # Current CLI JSONL files start with metadata, then append messages and
+        # patch earlier messages when tool results or displayed text arrive.
+        if isinstance(rec.get("$set"), dict):
+            metadata = rec["$set"]
+            if metadata.get("sessionId"):
+                session_id = str(metadata["sessionId"])
+            if isinstance(metadata.get("messages"), list):
+                messages.clear()
+                by_id.clear()
+                for msg in metadata["messages"]:
+                    if isinstance(msg, dict):
+                        add_message(dict(msg))
+            continue
+        if isinstance(rec.get("$patch"), dict):
+            patch = rec["$patch"]
+            updates = patch.get("updates") if isinstance(patch.get("updates"), list) else [patch]
+            for update in updates:
+                if not isinstance(update, dict):
+                    continue
+                target = by_id.get(str(update.get("id") or ""))
+                if target is None:
+                    continue
+                for key, value in update.items():
+                    if key == "toolCalls" and isinstance(value, list):
+                        calls = target.get("toolCalls")
+                        if not isinstance(calls, list):
+                            calls = []
+                            target["toolCalls"] = calls
+                        for call_update in value:
+                            if not isinstance(call_update, dict):
+                                continue
+                            existing = next(
+                                (call for call in calls if isinstance(call, dict) and call.get("id") == call_update.get("id")),
+                                None,
+                            )
+                            if existing is not None:
+                                existing.update(call_update)
+                            else:
+                                calls.append(call_update)
+                    elif key != "id":
+                        target[key] = value
+            remove_ids = patch.get("removeIds")
+            if isinstance(remove_ids, list):
+                removed = {str(item) for item in remove_ids}
+                messages[:] = [msg for msg in messages if str(msg.get("id")) not in removed]
+                for item in removed:
+                    by_id.pop(item, None)
+            order_ids = patch.get("orderIds")
+            if isinstance(order_ids, list):
+                ordered = [by_id[str(item)] for item in order_ids if str(item) in by_id]
+                ordered_ids = {id(msg) for msg in ordered}
+                messages[:] = ordered + [msg for msg in messages if id(msg) not in ordered_ids]
+            continue
+        if rec.get("$rewindTo"):
+            target_id = str(rec["$rewindTo"])
+            index = next((i for i, msg in enumerate(messages) if str(msg.get("id")) == target_id), None)
+            if index is not None:
+                messages[:] = messages[: index + 1]
+                by_id = {str(msg["id"]): msg for msg in messages if msg.get("id") is not None}
+            continue
+        if isinstance(rec.get("messages"), list):
+            for msg in rec["messages"]:
+                if isinstance(msg, dict):
+                    add_message(dict(msg))
+            continue
+        response = rec.get("response") if isinstance(rec.get("response"), dict) else rec
+        if isinstance(response.get("candidates"), list):
+            request = rec.get("request") if isinstance(rec.get("request"), dict) else {}
+            contents = request.get("contents")
+            if isinstance(contents, list):
+                trailing: list[dict[str, Any]] = []
+                for content in reversed(contents):
+                    if not isinstance(content, dict) or content.get("role") == "model":
+                        break
+                    trailing.append(content)
+                for content in reversed(trailing):
+                    add_message(dict(content))
+            candidates = response["candidates"]
+            if candidates and isinstance(candidates[0], dict):
+                candidate_content = candidates[0].get("content")
+                if isinstance(candidate_content, dict):
+                    msg = dict(candidate_content)
+                    msg["usageMetadata"] = response.get("usageMetadata") or response.get("cpaUsageMetadata")
+                    msg["timestamp"] = rec.get("timestamp")
+                    if response.get("modelVersion"):
+                        msg["model"] = response["modelVersion"]
+                    add_message(msg)
+            continue
+        if isinstance(rec.get("message"), dict) and rec.get("type") == "message":
+            add_message(dict(rec["message"]))
+            continue
+        if rec.get("role") or rec.get("type") in ("user", "gemini", "model", "assistant", "system"):
+            add_message(dict(rec))
+
+    turns: list[ParsedTurn] = []
+    pending_user_blocks: list[ContentBlock] = []
+    tool_registry: dict[str, tuple[str, dict[str, Any]]] = {}
+    latest_by_name: dict[str, tuple[str | None, dict[str, Any]]] = {}
+    seen_results: set[str] = set()
+
+    for msg in messages:
+        role = str(msg.get("role") or msg.get("type") or "").lower()
+        parts = _gemini_parts(msg)
+        if role == "system":
+            system_prompt_tokens = max(system_prompt_tokens, count_tokens(_flatten_content_text(parts)))
+            continue
+        if role not in ("user", "gemini", "model", "assistant"):
+            continue
+
+        assistant_blocks: list[ContentBlock] = []
+        for part in parts:
+            if isinstance(part, str):
+                if part:
+                    block = ContentBlock(kind="text", text=part, tokens=count_tokens(part))
+                    (pending_user_blocks if role == "user" else assistant_blocks).append(block)
+                continue
+            if not isinstance(part, dict):
+                continue
+            call = part.get("functionCall")
+            if isinstance(call, dict) and role != "user":
+                name = str(call.get("name") or "tool")
+                args = call.get("args") if isinstance(call.get("args"), dict) else {}
+                call_id = str(call["id"]) if call.get("id") is not None else None
+                if call_id:
+                    tool_registry[call_id] = (name, args)
+                latest_by_name[name] = (call_id, args)
+                text = json.dumps({"name": name, "args": args}, ensure_ascii=False)
+                assistant_blocks.append(_gemini_tool_block("tool_use", name, args, call_id, text))
+                continue
+            response = part.get("functionResponse")
+            if isinstance(response, dict):
+                name = str(response.get("name") or "tool")
+                call_id = str(response["id"]) if response.get("id") is not None else None
+                registered = tool_registry.get(call_id or "") or latest_by_name.get(name)
+                if call_id is None and registered:
+                    call_id = registered[0]
+                if call_id and call_id in seen_results:
+                    continue
+                args = registered[1] if registered else {}
+                text = _gemini_result_text(response.get("response"))
+                pending_user_blocks.append(_gemini_tool_block("tool_result", name, args, call_id, text))
+                if call_id:
+                    seen_results.add(call_id)
+                continue
+            value = part.get("text")
+            if isinstance(value, str) and value:
+                is_thought = bool(part.get("thought"))
+                block = ContentBlock(
+                    kind="thinking" if is_thought else "text",
+                    text=value,
+                    tokens=count_tokens(value),
+                )
+                (pending_user_blocks if role == "user" else assistant_blocks).append(block)
+            elif isinstance(part.get("thought"), str) and part["thought"]:
+                thought = part["thought"]
+                assistant_blocks.append(ContentBlock(kind="thinking", text=thought, tokens=count_tokens(thought)))
+
+        if role == "user":
+            continue
+
+        pending_result_blocks: list[ContentBlock] = []
+        # Saved CLI messages may keep tool calls outside content, including
+        # their result. These results feed the next model request.
+        for call in msg.get("toolCalls") or []:
+            if not isinstance(call, dict):
+                continue
+            name = str(call.get("name") or "tool")
+            args = call.get("args") if isinstance(call.get("args"), dict) else {}
+            call_id = str(call["id"]) if call.get("id") is not None else None
+            if call_id:
+                tool_registry[call_id] = (name, args)
+            latest_by_name[name] = (call_id, args)
+            if not any(b.kind == "tool_use" and b.tool_call_id == call_id and b.tool_name == name for b in assistant_blocks):
+                text = json.dumps({"name": name, "args": args}, ensure_ascii=False)
+                assistant_blocks.append(_gemini_tool_block("tool_use", name, args, call_id, text))
+            if call.get("result") is not None and (not call_id or call_id not in seen_results):
+                result_text = _gemini_result_text(call["result"])
+                result_block = _gemini_tool_block("tool_result", name, args, call_id, result_text)
+                # Append after creating this model turn, below.
+                pending_result_blocks.append(result_block)
+                if call_id:
+                    seen_results.add(call_id)
+
+        usage = _parse_usage(msg.get("usageMetadata") or msg.get("tokens") or msg.get("usage"))
+        if msg.get("model"):
+            model_hint = str(msg["model"])
+        turns.append(
+            ParsedTurn(
+                turn_index=len(turns) + 1,
+                timestamp=msg.get("timestamp"),
+                user_blocks=pending_user_blocks,
+                assistant_blocks=assistant_blocks,
+                usage=usage,
+            )
+        )
+        pending_user_blocks = pending_result_blocks
+
+    if pending_user_blocks:
+        turns.append(ParsedTurn(turn_index=len(turns) + 1, user_blocks=pending_user_blocks))
+
+    return ParsedSession(
+        path=str(path),
+        session_id=session_id,
+        agent_format="gemini-cli",
+        model_hint=model_hint,
+        system_prompt_tokens=system_prompt_tokens,
+        tool_schemas=tool_schemas,
+        turns=turns,
+    )
+
+
 def parse_session_file(path: str | Path, agent: str = "auto") -> ParsedSession:
     """Parse a single coding-agent log file into a normalized ParsedSession."""
     file_path = Path(path)
@@ -1179,6 +1529,14 @@ def parse_session_file(path: str | Path, agent: str = "auto") -> ParsedSession:
 
     if resolved == "cline":
         return _parse_cline(file_path)
+
+    if resolved == "gemini-cli":
+        if file_path.suffix.lower() == ".json":
+            with file_path.open("r", encoding="utf-8") as fh:
+                data = json.load(fh)
+            records = data if isinstance(data, list) else [data]
+            return _parse_gemini_cli(file_path, [r for r in records if isinstance(r, dict)])
+        return _parse_gemini_cli(file_path, _read_jsonl(file_path))
 
     if file_path.suffix.lower() == ".json":
         with file_path.open("r", encoding="utf-8") as fh:
