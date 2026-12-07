@@ -400,7 +400,7 @@ def detect_agent_format(path: Path) -> str:
             return "codex"
 
         rtype = str(rec.get("type") or "")
-        if rtype in ("session_meta", "response_item", "event_msg", "turn_context"):
+        if rtype in ("session_meta", "response_item", "event_msg", "turn_context", "token_usage_record"):
             return "codex"
         if rtype == "session" and ("mcp_tools" in rec or "skills" in rec or "openclaw_version" in rec):
             return "openclaw"
@@ -606,23 +606,68 @@ def _parse_claude_code(path: Path, records: list[dict[str, Any]]) -> ParsedSessi
     )
 
 
+def _codex_usage_counts(raw: Any) -> tuple[int, int, int] | None:
+    """Return reported (input, cached input, output) without adding reasoning twice."""
+    if not isinstance(raw, dict):
+        return None
+    prompt = raw.get("input_tokens")
+    cached = raw.get("cached_input_tokens", 0)
+    output = raw.get("output_tokens")
+    if not all(type(value) is int and value >= 0 for value in (prompt, cached, output)):
+        return None
+    # Some imported transcripts record estimated context length only.
+    if raw.get("total_tokens", prompt + output) != prompt + output:
+        return None
+    return prompt, min(cached, prompt), output
+
+
+def _codex_tool_file_path(
+    name: str, arguments: dict[str, Any], cwd: str | None,
+) -> tuple[str | None, bool, bool]:
+    path, is_read, is_write = _extract_file_path_from_input(name, arguments)
+    if _base_tool_name(name) == "apply_patch" and path is None:
+        patch = arguments.get("command")
+        if isinstance(patch, str):
+            paths = re.findall(r"^\*\*\* (?:Add File|Update File|Delete File|Move to): (.+)$", patch, re.MULTILINE)
+            if len(paths) == 1:
+                path = normalize_file_path(paths[0])
+    workdir = arguments.get("workdir")
+    workdir = normalize_file_path(workdir if isinstance(workdir, str) else cwd)
+    if path and workdir and not re.match(r"^(?:/|[A-Za-z]:/)", path):
+        path = normalize_file_path(f"{workdir}/{path}")
+    return path, is_read, is_write
+
+
 def _parse_codex(path: Path, records: list[dict[str, Any]]) -> ParsedSession:
     session_id = path.stem
     model_hint: str | None = None
+    cwd: str | None = None
     system_prompt_tokens = 0
     tool_schemas: list[ToolSchema] = []
 
     turns: list[ParsedTurn] = []
     pending_user_blocks: list[ContentBlock] = []
     pending_assistant_blocks: list[ContentBlock] = []
+    pending_event_reasoning: list[ContentBlock] = []
+    user_message_sources: dict[str, str] = {}
+    cumulative_usage: tuple[int, int, int] | None = None
+    saw_reported_usage = False
+    saw_durable_usage = False
     pending_compaction = False
     pending_compaction_tokens = 0
-    tool_call_registry: dict[str, tuple[str, dict[str, Any] | None]] = {}
+    tool_call_registry: dict[str, ContentBlock] = {}
+
+    def _has_response() -> bool:
+        return bool(pending_assistant_blocks or pending_event_reasoning)
 
     def _flush_turn(usage: UsageInfo | None = None, ts: str | None = None) -> None:
         nonlocal pending_user_blocks, pending_assistant_blocks, pending_compaction, pending_compaction_tokens
-        if not pending_user_blocks and not pending_assistant_blocks and usage is None:
+        if not pending_user_blocks and not _has_response() and usage is None:
             return
+        if not any(block.kind == "thinking" for block in pending_assistant_blocks):
+            pending_assistant_blocks[:0] = pending_event_reasoning
+        pending_event_reasoning.clear()
+        user_message_sources.clear()
         turns.append(
             ParsedTurn(
                 turn_index=len(turns) + 1,
@@ -639,6 +684,52 @@ def _parse_codex(path: Path, records: list[dict[str, Any]]) -> ParsedSession:
         pending_compaction = False
         pending_compaction_tokens = 0
 
+    def _add_user_message(text: str, source: str, ts: str | None) -> None:
+        if not text:
+            return
+        key = text.strip()
+        previous_source = user_message_sources.get(key)
+        if previous_source is not None and previous_source != source:
+            # A response item and its UI event describe one user message.
+            del user_message_sources[key]
+            return
+        if _has_response():
+            _flush_turn(ts=ts)
+        user_message_sources[key] = source
+        pending_user_blocks.append(ContentBlock(kind="text", text=text, tokens=count_tokens(text)))
+
+    def _record_usage(last: Any, total: Any, ts: str | None) -> None:
+        nonlocal cumulative_usage, saw_reported_usage
+        counts = _codex_usage_counts(last)
+        snapshot = _codex_usage_counts(total)
+        if snapshot is not None:
+            if snapshot == cumulative_usage:
+                # Rate-limit events may repeat the last reported token snapshot.
+                return
+            if cumulative_usage is not None:
+                difference = tuple(current - previous for current, previous in zip(snapshot, cumulative_usage))
+                if min(difference) >= 0 and difference[1] <= difference[0]:
+                    counts = difference
+            cumulative_usage = snapshot
+            counts = counts or snapshot
+        if counts is None:
+            # Preserve the earlier flattened usage format, including partial counters.
+            usage = _parse_usage(last) if snapshot is None and isinstance(last, dict) and "total_tokens" not in last else None
+        elif any(counts):
+            prompt, cached, output = counts
+            usage = UsageInfo(input_tokens=prompt - cached, cache_read_tokens=cached, output_tokens=output)
+        else:
+            usage = None
+        if usage is None:
+            return
+        saw_reported_usage = True
+        if not _has_response() and turns and turns[-1].usage is None:
+            # A fast tool result can be saved ahead of the usage for the call
+            # that launched it. Keep that result in the next request's input.
+            turns[-1].usage = usage
+        elif _has_response() or pending_user_blocks or snapshot is not None:
+            _flush_turn(usage, ts)
+
     for rec in records:
         rtype = str(rec.get("type") or "")
         payload = rec.get("payload") if isinstance(rec.get("payload"), dict) else rec
@@ -647,6 +738,8 @@ def _parse_codex(path: Path, records: list[dict[str, Any]]) -> ParsedSession:
         if rtype in ("session_meta", "turn_context"):
             if payload.get("id") and session_id == path.stem:
                 session_id = str(payload["id"])
+            if isinstance(payload.get("cwd"), str):
+                cwd = payload["cwd"]
             if payload.get("model"):
                 model_hint = str(payload["model"])
             instr = payload.get("instructions") or payload.get("base_instructions") or payload.get("system_prompt")
@@ -658,37 +751,33 @@ def _parse_codex(path: Path, records: list[dict[str, Any]]) -> ParsedSession:
                     tool_schemas = parsed_tools
             continue
 
-        if rtype == "event_msg":
-            etype = str(payload.get("type") or "")
-            if etype == "context_compacted":
-                if pending_assistant_blocks:
-                    _flush_turn(None, ts)
-                pending_compaction = True
-                summary = _flatten_content_text(payload.get("summary"))
+        etype = payload.get("type") if rtype == "event_msg" else None
+        if rtype == "compacted" or etype == "context_compacted":
+            if _has_response():
+                _flush_turn(ts=ts)
+            pending_compaction = True
+            summary = _flatten_content_text(payload.get("summary") or payload.get("message"))
+            if summary and not pending_compaction_tokens:
                 pending_compaction_tokens = count_tokens(summary)
-                if summary:
-                    pending_user_blocks.append(
-                        ContentBlock(kind="text", text=summary, tokens=pending_compaction_tokens)
-                    )
-            elif etype == "token_count":
+                pending_user_blocks.append(ContentBlock(kind="text", text=summary, tokens=pending_compaction_tokens))
+            continue
+
+        if rtype == "token_usage_record":
+            if _codex_usage_counts(payload.get("usage")) is not None:
+                saw_durable_usage = True
+                _record_usage(payload["usage"], payload.get("thread_token_usage"), ts)
+            continue
+
+        if rtype == "event_msg":
+            if etype == "token_count" and not saw_durable_usage:
                 info = payload.get("info") if isinstance(payload.get("info"), dict) else payload
-                last_usage = info.get("last_token_usage") or info.get("usage")
-                usage = _parse_usage(last_usage)
-                if usage is not None:
-                    if pending_assistant_blocks or pending_user_blocks:
-                        _flush_turn(usage, ts)
-                    elif turns and turns[-1].usage is None:
-                        turns[-1].usage = usage
+                _record_usage(info.get("last_token_usage") or info.get("usage"), info.get("total_token_usage"), ts)
             elif etype == "user_message":
-                if pending_assistant_blocks:
-                    _flush_turn(None, ts)
-                text = _flatten_content_text(payload.get("message") or payload.get("text"))
-                if text:
-                    pending_user_blocks.append(ContentBlock(kind="text", text=text, tokens=count_tokens(text)))
+                _add_user_message(_flatten_content_text(payload.get("message") or payload.get("text")), rtype, ts)
             elif etype == "agent_reasoning":
                 text = _flatten_content_text(payload.get("text"))
                 if text:
-                    pending_assistant_blocks.append(
+                    pending_event_reasoning.append(
                         ContentBlock(
                             kind="thinking",
                             text=text,
@@ -706,10 +795,7 @@ def _parse_codex(path: Path, records: list[dict[str, Any]]) -> ParsedSession:
                 if role in ("developer", "system"):
                     system_prompt_tokens = max(system_prompt_tokens, count_tokens(text))
                 elif role == "user":
-                    if pending_assistant_blocks:
-                        _flush_turn(None, ts)
-                    if text:
-                        pending_user_blocks.append(ContentBlock(kind="text", text=text, tokens=count_tokens(text)))
+                    _add_user_message(text, rtype, ts)
                 elif role == "assistant":
                     if text:
                         pending_assistant_blocks.extend(_extract_inline_think_blocks(text, retained=True))
@@ -741,47 +827,50 @@ def _parse_codex(path: Path, records: list[dict[str, Any]]) -> ParsedSession:
                     parsed_args = raw_args
                 else:
                     parsed_args = {}
-                if call_id:
-                    tool_call_registry[call_id] = (tool_name, parsed_args)
-                file_path, is_read, is_write = _extract_file_path_from_input(tool_name, parsed_args)
+                file_path, is_read, is_write = _codex_tool_file_path(tool_name, parsed_args, cwd)
                 call_str = json.dumps({"name": tool_name, "arguments": parsed_args}, ensure_ascii=False)
-                pending_assistant_blocks.append(
-                    ContentBlock(
-                        kind="tool_use",
-                        text=call_str,
-                        tokens=count_tokens(call_str),
-                        tool_name=tool_name,
-                        tool_call_id=call_id or None,
-                        tool_input=parsed_args,
-                        file_path=file_path,
-                        is_file_read=is_read,
-                        is_file_write=is_write,
-                    )
+                call = ContentBlock(
+                    kind="tool_use",
+                    text=call_str,
+                    tokens=count_tokens(call_str),
+                    tool_name=tool_name,
+                    tool_call_id=call_id or None,
+                    tool_input=parsed_args,
+                    file_path=file_path,
+                    is_file_read=is_read,
+                    is_file_write=is_write,
                 )
+                if call_id:
+                    tool_call_registry[call_id] = call
+                pending_assistant_blocks.append(call)
             elif item_type in ("function_call_output", "custom_tool_call_output"):
                 # A tool output starts the next model turn!
-                if pending_assistant_blocks:
-                    _flush_turn(None, ts)
-                call_id = str(payload.get("call_id") or "")
-                tool_name, tool_input = tool_call_registry.get(call_id, ("shell_command", None))
-                out_text = _flatten_content_text(payload.get("output"))
-                file_path, is_read, is_write = _extract_file_path_from_input(tool_name, tool_input)
+                if _has_response():
+                    _flush_turn(ts=ts)
+                call_id = str(payload.get("call_id") or payload.get("id") or "")
+                call = tool_call_registry.get(call_id)
+                output = payload.get("output")
+                if isinstance(output, dict) and "content" in output:
+                    output = output["content"]
+                out_text = _flatten_content_text(output)
                 pending_user_blocks.append(
                     ContentBlock(
                         kind="tool_result",
                         text=out_text,
                         tokens=count_tokens(out_text),
-                        tool_name=tool_name,
+                        tool_name=call.tool_name if call else str(payload.get("name") or "tool"),
                         tool_call_id=call_id or None,
-                        tool_input=tool_input,
-                        file_path=file_path,
-                        is_file_read=is_read,
-                        is_file_write=is_write,
+                        tool_input=call.tool_input if call else None,
+                        file_path=call.file_path if call else None,
+                        is_file_read=bool(call and call.is_file_read),
+                        is_file_write=bool(call and call.is_file_write),
                     )
                 )
 
-    if pending_user_blocks or pending_assistant_blocks:
-        _flush_turn(None, None)
+    # A transcript may end after a tool result or queued prompt. Only estimate
+    # an input-only tail when there was no usage stream to establish a boundary.
+    if _has_response() or (pending_user_blocks and not saw_reported_usage):
+        _flush_turn()
 
     return ParsedSession(
         path=str(path),

@@ -1,4 +1,4 @@
-"""Minimal stdio JSON-RPC 2.0 MCP server exposing analyze_session_log and simulate_compaction."""
+"""Minimal stdio JSON-RPC 2.0 MCP server for context profiling."""
 
 from __future__ import annotations
 
@@ -8,8 +8,10 @@ from typing import Any, BinaryIO, TextIO
 
 from ctx_profiler import __version__ as SERVER_VERSION
 from ctx_profiler.attribution import analyze_path
+from ctx_profiler.diffing import diff_sessions, render_diff
 from ctx_profiler.models import DEFAULT_TOOL_BLOAT_THRESHOLD
-from ctx_profiler.pricing import DEFAULT_MODEL
+from ctx_profiler.parsers import SUPPORTED_AGENTS
+from ctx_profiler.pricing import DEFAULT_MODEL, MODEL_PRICING_CATALOG
 from ctx_profiler.renderers import render_analyze_table, render_simulate_table
 from ctx_profiler.simulator import simulate_path
 
@@ -91,6 +93,32 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
                 "output_price": {"type": "number", "minimum": 0},
             },
             "required": ["path"],
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "diff_sessions",
+        "description": (
+            "Compare baseline and candidate transcript files or directories. Return token and cost deltas, "
+            "MECE waste regressions and improvements, and CI budget results."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "baseline": {"type": "string", "description": "Baseline transcript file or directory."},
+                "candidate": {"type": "string", "description": "Candidate transcript file or directory."},
+                "agent": {"type": "string", "enum": list(SUPPORTED_AGENTS), "default": "auto"},
+                "model": {"type": "string", "enum": list(MODEL_PRICING_CATALOG), "default": DEFAULT_MODEL},
+                "tool_bloat_threshold": {"type": "integer", "minimum": 1, "default": DEFAULT_TOOL_BLOAT_THRESHOLD},
+                "input_price": {"type": "number", "minimum": 0},
+                "cached_price": {"type": "number", "minimum": 0},
+                "output_price": {"type": "number", "minimum": 0},
+                "max_waste_pct": {"type": "number", "minimum": 0, "maximum": 100},
+                "max_waste_delta_pct": {"type": "number", "description": "Maximum waste-rate change in percentage points."},
+                "max_cost_delta_usd": {"type": "number", "description": "Maximum cost change in USD."},
+                "fail_on_regression": {"type": "boolean", "default": False},
+            },
+            "required": ["baseline", "candidate"],
             "additionalProperties": False,
         },
     },
@@ -211,6 +239,33 @@ def handle_mcp_request(request: dict[str, Any]) -> dict[str, Any] | None:
                     req_id,
                     {
                         "content": [{"type": "text", "text": f"Error simulating compaction for '{path}': {exc}"}],
+                        "isError": True,
+                    },
+                )
+
+        if tool_name == "diff_sessions":
+            for key in ("baseline", "candidate"):
+                path = arguments.get(key)
+                if not isinstance(path, str) or not path.strip():
+                    return _jsonrpc_error(req_id, -32602, f"Missing required argument '{key}'")
+            try:
+                comparison = diff_sessions(**arguments)
+                return _jsonrpc_result(
+                    req_id,
+                    {
+                        "content": [
+                            {"type": "text", "text": render_diff(comparison)},
+                            {"type": "text", "text": render_diff(comparison, fmt="json")},
+                        ],
+                        "structuredContent": comparison,
+                        "isError": False,
+                    },
+                )
+            except (OSError, TypeError, ValueError) as exc:
+                return _jsonrpc_result(
+                    req_id,
+                    {
+                        "content": [{"type": "text", "text": f"Error comparing session logs: {exc}"}],
                         "isError": True,
                     },
                 )

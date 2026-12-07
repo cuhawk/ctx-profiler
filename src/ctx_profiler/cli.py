@@ -10,6 +10,7 @@ from typing import Sequence
 from ctx_profiler import __version__
 from ctx_profiler.attribution import analyze_path
 from ctx_profiler.bench import run_benchmark
+from ctx_profiler.diffing import diff_sessions, render_diff
 from ctx_profiler.mcp_server import serve_stdio
 from ctx_profiler.models import DEFAULT_TOOL_BLOAT_THRESHOLD
 from ctx_profiler.parsers import SUPPORTED_AGENTS
@@ -97,10 +98,23 @@ def build_parser() -> argparse.ArgumentParser:
     p_sim.add_argument("--csv", dest="csv_out", default=None, help="Also export simulation table to CSV file.")
     p_sim.add_argument("--out", default=None, help="Write formatted output to a file.")
 
+    p_diff = subparsers.add_parser("diff", help="Compare baseline and candidate session logs and enforce CI budgets.")
+    p_diff.add_argument("baseline", help="Baseline transcript file or directory.")
+    p_diff.add_argument("candidate", help="Candidate transcript file or directory.")
+    p_diff.add_argument("--format", choices=["markdown", "json"], default="markdown", help="Output format (default: markdown).")
+    p_diff.add_argument("--out", help="Write the report to this file instead of stdout.")
+    p_diff.add_argument("--max-waste-pct", type=float, help="Maximum candidate waste rate in percent.")
+    p_diff.add_argument("--max-waste-delta-pct", type=float, help="Maximum waste-rate increase in percentage points.")
+    p_diff.add_argument("--max-cost-delta-usd", type=float, help="Maximum estimated cost increase in USD.")
+    p_diff.add_argument(
+        "--fail-on-regression", action="store_true", help="Require waste tokens, waste rate, and cost to stay flat or decrease."
+    )
+    _add_common_pricing_args(p_diff)
+
     # mcp
     subparsers.add_parser(
         "mcp",
-        help="Start minimal stdio JSON-RPC 2.0 MCP server (analyze_session_log, simulate_compaction).",
+        help="Start minimal stdio JSON-RPC 2.0 MCP server (analyze_session_log, simulate_compaction, diff_sessions).",
     )
 
     # bench
@@ -179,6 +193,30 @@ def main(argv: Sequence[str] | None = None) -> int:
             else:
                 sys.stdout.write(rendered + "\n")
             return 0
+
+        if args.command == "diff":
+            comparison = diff_sessions(
+                args.baseline,
+                args.candidate,
+                agent=args.agent,
+                model=args.model,
+                input_price=args.input_price,
+                cached_price=args.cached_price,
+                output_price=args.output_price,
+                tool_bloat_threshold=args.tool_bloat_threshold,
+                max_waste_pct=args.max_waste_pct,
+                max_waste_delta_pct=args.max_waste_delta_pct,
+                max_cost_delta_usd=args.max_cost_delta_usd,
+                fail_on_regression=args.fail_on_regression,
+            )
+            rendered = render_diff(comparison, fmt=args.format)
+            if args.out:
+                out_path = Path(args.out)
+                out_path.parent.mkdir(parents=True, exist_ok=True)
+                out_path.write_text(rendered + "\n", encoding="utf-8")
+            else:
+                sys.stdout.write(rendered + "\n")
+            return 0 if comparison["budget"]["passed"] else 2
 
         if args.command == "mcp":
             return serve_stdio()

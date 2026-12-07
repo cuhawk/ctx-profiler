@@ -124,11 +124,33 @@ ctx-profiler analyze fixtures/05_openclaw_qwen_think_loop.jsonl \
 # Simulate all 5 compaction policies + export CSV
 ctx-profiler simulate fixtures/ --model claude-sonnet-4 --csv compaction.csv
 
+# Compare two runs or directories and save a JSON report for CI
+ctx-profiler diff baseline/ candidate/ --format json --out context-diff.json \
+  --max-waste-pct 35 --max-waste-delta-pct 2 --max-cost-delta-usd 0.01
+
+# Profile a Codex CLI rollout or a directory of rollouts
+ctx-profiler analyze ~/.codex/sessions/ --agent codex --model gpt-5
+
 # Reproduce the full E2 benchmark + PNG + GIF
 ctx-profiler bench
 ```
 
 ---
+
+### Regression budgets
+
+`ctx-profiler diff` sums all sessions on each side and reports candidate minus baseline for total tokens, wasted tokens, waste rate, estimated cost, and all six MECE categories. It ranks increases and decreases in the three waste categories by their token impact. Compare equivalent workloads for CI budgets because the totals include every session on each side.
+
+| Option | Budget |
+| --- | --- |
+| `--max-waste-pct` | Maximum candidate waste rate in percent |
+| `--max-waste-delta-pct` | Maximum increase in waste rate in percentage points |
+| `--max-cost-delta-usd` | Maximum increase in estimated cost in USD |
+| `--fail-on-regression` | Requires wasted tokens, waste rate, and estimated cost to stay flat or decrease |
+
+Each supplied gate is enforced independently. Equality passes. A breach exits with code `2` and still emits the full Markdown or JSON report. Use `--out` to write the report to a file. Without any gates, the command reports the changes and returns `0`.
+
+Codex CLI rollouts are auto-detected. Tool calls and outputs are matched by call ID, and repeated token-count snapshots are counted once. Reported output includes reasoning tokens and reported input includes cached tokens. The [sanitized rollout example](fixtures/codex_cli_rollout.jsonl.example) can be passed directly to `analyze` or `diff`. The `.example` suffix keeps directory scans focused on the six benchmark sessions.
 
 Gemini CLI sessions are also auto-detected. The parser reads `text`, `thought`, `functionCall`, and `functionResponse` parts, tracks file reads and writes, and uses `usageMetadata` or saved message `tokens` when present. Cached prompt tokens stay within the reported prompt total; thinking and tool-result prompt tokens are counted separately. Put extra test samples under `tests/fixtures/` so the six shipped benchmark sessions remain stable.
 
@@ -137,7 +159,7 @@ Gemini CLI sessions are also auto-detected. The parser reads `text`, `thought`, 
 ## Native MCP Server & Agent Skill
 
 ### 1. Run as a Stdio MCP Server (`ctx-profiler mcp`)
-Exposes two tools over JSON-RPC 2.0 stdio (`analyze_session_log` and `simulate_compaction`). Published on the [Official MCP Registry](https://registry.modelcontextprotocol.io) as `io.github.cuhawk/ctx-profiler`. Add to Claude Code, Codex, or OpenClaw MCP config:
+Exposes `analyze_session_log`, `simulate_compaction`, and `diff_sessions` over JSON-RPC 2.0 stdio. `diff_sessions` takes `baseline` and `candidate` paths, accepts the same budget options in snake_case, and returns the report with its gate status under `structuredContent.budget`. Published on the [Official MCP Registry](https://registry.modelcontextprotocol.io) as `io.github.cuhawk/ctx-profiler`. Add to Claude Code, Codex, or OpenClaw MCP config:
 
 ```json
 {

@@ -36,7 +36,7 @@ def test_mcp_initialize_and_tools_list() -> None:
     list_resp = handle_mcp_request({"jsonrpc": "2.0", "id": 2, "method": "tools/list"})
     assert list_resp is not None
     tool_names = {t["name"] for t in list_resp["result"]["tools"]}
-    assert tool_names == {"analyze_session_log", "simulate_compaction"}
+    assert tool_names == {"analyze_session_log", "simulate_compaction", "diff_sessions"}
 
 
 def test_mcp_tools_call_analyze_and_simulate() -> None:
